@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Analisis Kompleksitas Flood Fill</title>
+    <!-- Chart.js library for plotting real‑time graphs -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: #f7f7f7;
+        }
+        header {
+            background-color: #007acc;
+            color: white;
+            padding: 1rem;
+            text-align: center;
+        }
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 1rem;
+        }
+        .controls {
+            margin-bottom: 1rem;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: center;
+        }
+        canvas.grid, canvas.result {
+            border: 1px solid #ccc;
+            background-color: #ffffff;
+        }
+        .results {
+            display: flex;
+            gap: 20px;
+            margin-top: 1rem;
+        }
+        .chart-container {
+            margin-top: 2rem;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>Analisis Kompleksitas Flood Fill</h1>
+        <p>Perbandingan algoritma rekursif dan iteratif berbasis stack</p>
+    </header>
+    <div class="container">
+        <div class="controls">
+            <label>
+                Ukuran Grid:
+                <input type="number" id="gridSize" min="5" max="50" value="20" style="width:60px;">
+            </label>
+            <label>
+                <input type="radio" name="algorithm" value="recursive" checked> Rekursif
+            </label>
+            <label>
+                <input type="radio" name="algorithm" value="iterative"> Iteratif
+            </label>
+            <button id="generateBtn">Generate Grid</button>
+        </div>
+        <!-- Main canvas where user clicks to initiate fill (shows selected algorithm result) -->
+        <canvas id="gridCanvas" class="grid" width="400" height="400"></canvas>
+        <!-- Result canvases: show final outputs of both algorithms -->
+        <div class="results">
+            <div>
+                <p>Hasil Rekursif</p>
+                <canvas id="resultRecursive" class="result" width="200" height="200"></canvas>
+                <p id="timeRecursive">Waktu: -</p>
+            </div>
+            <div>
+                <p>Hasil Iteratif</p>
+                <canvas id="resultIterative" class="result" width="200" height="200"></canvas>
+                <p id="timeIterative">Waktu: -</p>
+            </div>
+        </div>
+        <!-- Chart for running times -->
+        <div class="chart-container">
+            <canvas id="chartCanvas" width="600" height="300"></canvas>
+        </div>
+    </div>
+
+    <script>
+        // Grid data
+        let grid = [];
+        let gridSize = 20;
+        let colorPalette = [
+            '#FFFFFF', '#FFCCCC', '#CCFFCC', '#CCCCFF', '#FFFFCC', '#CCFFFF', '#FFCCFF', '#F5D0A9', '#A9F5D0'
+        ];
+        let chart;
+        let recTimes = [];
+        let iterTimes = [];
+        let labels = [];
+
+        // Initialize the chart
+        function initChart() {
+            const ctx = document.getElementById('chartCanvas').getContext('2d');
+            chart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: 'Rekursif',
+                            data: recTimes,
+                            tension: 0.1,
+                            borderWidth: 2
+                        },
+                        {
+                            label: 'Iteratif (Stack)',
+                            data: iterTimes,
+                            tension: 0.1,
+                            borderWidth: 2
+                        }
+                    ]
+                },
+                options: {
+                    scales: {
+                        x: {
+                            title: { display: true, text: 'Ukuran Grid' }
+                        },
+                        y: {
+                            title: { display: true, text: 'Waktu (ms)' },
+                            beginAtZero: true
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            position: 'top'
+                        }
+                    }
+                }
+            });
+        }
+
+        // Generate a random grid
+        function generateGrid() {
+            gridSize = parseInt(document.getElementById('gridSize').value);
+            if (gridSize < 5) gridSize = 5;
+            if (gridSize > 50) gridSize = 50;
+            grid = [];
+            for (let i = 0; i < gridSize; i++) {
+                let row = [];
+                for (let j = 0; j < gridSize; j++) {
+                    // assign random color index
+                    row.push(Math.floor(Math.random() * colorPalette.length));
+                }
+                grid.push(row);
+            }
+            drawGrid();
+        }
+
+        // Draw grid on main canvas
+        function drawGrid() {
+            const canvas = document.getElementById('gridCanvas');
+            const ctx = canvas.getContext('2d');
+            const cellSize = canvas.width / gridSize;
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            for (let i = 0; i < gridSize; i++) {
+                for (let j = 0; j < gridSize; j++) {
+                    ctx.fillStyle = colorPalette[grid[i][j]];
+                    ctx.fillRect(j * cellSize, i * cellSize, cellSize, cellSize);
+                    ctx.strokeStyle = '#CCCCCC';
+                    ctx.strokeRect(j * cellSize, i * cellSize, cellSize, cellSize);
+                }
+            }
+        }
+
+        // Draw a given grid onto a canvas of given size
+        function drawGridToCanvas(canvasId, data) {
+            const canvas = document.getElementById(canvasId);
+            const ctx = canvas.getContext('2d');
+            const size = data.length;
+            const cellSize = canvas.width / size;
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            for (let i = 0; i < size; i++) {
+                for (let j = 0; j < size; j++) {
+                    ctx.fillStyle = colorPalette[data[i][j]];
+                    ctx.fillRect(j * cellSize, i * cellSize, cellSize, cellSize);
+                    ctx.strokeStyle = '#CCCCCC';
+                    ctx.strokeRect(j * cellSize, i * cellSize, cellSize, cellSize);
+                }
+            }
+        }
+
+        // Flood fill recursive
+        function floodFillRecursive(data, x, y, target, replacement) {
+            const n = data.length;
+            // Base conditions
+            if (x < 0 || x >= n || y < 0 || y >= n) return;
+            if (data[x][y] !== target || target === replacement) return;
+            // Change color
+            data[x][y] = replacement;
+            // Recurse
+            floodFillRecursive(data, x + 1, y, target, replacement);
+            floodFillRecursive(data, x - 1, y, target, replacement);
+            floodFillRecursive(data, x, y + 1, target, replacement);
+            floodFillRecursive(data, x, y - 1, target, replacement);
+        }
+
+        // Flood fill iterative using stack
+        function floodFillIterative(data, x, y, target, replacement) {
+            const n = data.length;
+            if (target === replacement) return;
+            const stack = [];
+            stack.push({ x: x, y: y });
+            while (stack.length > 0) {
+                const { x: cx, y: cy } = stack.pop();
+                if (cx < 0 || cx >= n || cy < 0 || cy >= n) continue;
+                if (data[cx][cy] !== target) continue;
+                data[cx][cy] = replacement;
+                stack.push({ x: cx + 1, y: cy });
+                stack.push({ x: cx - 1, y: cy });
+                stack.push({ x: cx, y: cy + 1 });
+                stack.push({ x: cx, y: cy - 1 });
+            }
+        }
+
+        // Handle clicks on the main grid canvas
+        document.getElementById('gridCanvas').addEventListener('click', function (e) {
+            const rect = this.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            const cellSize = this.width / gridSize;
+            const j = Math.floor(x / cellSize);
+            const i = Math.floor(y / cellSize);
+            // Determine target and replacement color indexes
+            const target = grid[i][j];
+            // Choose replacement color different from target
+            let replacement = (target + 1) % colorPalette.length;
+            // Deep copy of grid for algorithms
+            const dataRec = grid.map(row => row.slice());
+            const dataIter = grid.map(row => row.slice());
+            // Recursive fill and timing
+            const recStart = performance.now();
+            floodFillRecursive(dataRec, i, j, target, replacement);
+            const recEnd = performance.now();
+            const recTime = recEnd - recStart;
+            // Iterative fill and timing
+            const iterStart = performance.now();
+            floodFillIterative(dataIter, i, j, target, replacement);
+            const iterEnd = performance.now();
+            const iterTime = iterEnd - iterStart;
+            // Display times
+            document.getElementById('timeRecursive').textContent = 'Waktu: ' + recTime.toFixed(3) + ' ms';
+            document.getElementById('timeIterative').textContent = 'Waktu: ' + iterTime.toFixed(3) + ' ms';
+            // Draw results
+            drawGridToCanvas('resultRecursive', dataRec);
+            drawGridToCanvas('resultIterative', dataIter);
+            // Draw selected algorithm on main canvas
+            const algorithm = document.querySelector('input[name="algorithm"]:checked').value;
+            if (algorithm === 'recursive') {
+                grid = dataRec.map(row => row.slice());
+            } else {
+                grid = dataIter.map(row => row.slice());
+            }
+            drawGrid();
+            // Update chart
+            labels.push(gridSize);
+            recTimes.push(recTime);
+            iterTimes.push(iterTime);
+            if (chart) {
+                chart.update();
+            }
+        });
+
+        // Event listener for generate button
+        document.getElementById('generateBtn').addEventListener('click', function () {
+            // Reset times arrays and labels when generating new grid
+            // Alternatively, we can continue experiments on same chart; but resetting simplifies
+            recTimes.length = 0;
+            iterTimes.length = 0;
+            labels.length = 0;
+            if (chart) chart.update();
+            generateGrid();
+        });
+
+        // Initialize on page load
+        window.addEventListener('DOMContentLoaded', function () {
+            generateGrid();
+            initChart();
+        });
+    </script>
+</body>
+</html>
